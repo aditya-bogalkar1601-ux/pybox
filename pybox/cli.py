@@ -1,5 +1,8 @@
 import argparse
-from pybox import container
+import os
+import signal
+import time
+from pybox import container, state
 
 def main():
     parser = argparse.ArgumentParser(prog="pybox", description="A tiny container runtime")
@@ -14,12 +17,29 @@ def main():
 
     sub.add_parser("ps", help="list running containers")
 
+    stop = sub.add_parser("stop", help="stop a running container")
+    stop.add_argument("id", help="container id (from pybox ps)")
+
     args = parser.parse_args()
 
     if args.command == "run":
-        container.run(args.cmd, hostname=args.hostname, image=args.image, memory=args.memory, cpus=args.cpus)
+        container.run(args.cmd, hostname=args.hostname, image=args.image,
+                      memory=args.memory, cpus=args.cpus)
+
     elif args.command == "ps":
-        print("no containers yet")
+        print(f"{'ID':<12}{'PID':<8}{'IMAGE':<10}{'STARTED':<12}COMMAND")
+        for r in state.list_all():
+            if state.is_alive(r["pid"]):
+                started = time.strftime("%H:%M:%S", time.localtime(r["started"]))
+                print(f"{r['id']:<12}{r['pid']:<8}{r['image']:<10}{started:<12}{r['cmd']}")
+
+    elif args.command == "stop":
+        for r in state.list_all():
+            if r["id"].startswith(args.id):
+                os.kill(r["pid"], signal.SIGTERM)
+                print(f"stopped {r['id']}")
+                return
+        print(f"no container matching '{args.id}'")
 
 if __name__ == "__main__":
     main()
