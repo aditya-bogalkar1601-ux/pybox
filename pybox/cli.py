@@ -17,7 +17,7 @@ def main():
     args = parser.parse_args()
 
     if args.command == "run":
-        container.run(args.cmd, hostname=args.hostname, image=args.image)
+        container.run(args.cmd, hostname=args.hostname, image=args.image, memory=args.memory, cpus=args.cpus)
     elif args.command == "ps":
         print("no containers yet")
 

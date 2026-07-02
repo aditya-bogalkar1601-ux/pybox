@@ -1,6 +1,8 @@
 import ctypes
 import os
 import sys
+import stat
+from pybox.cgroups import Cgroup
 
 libc = ctypes.CDLL("libc.so.6", use_errno=True)
 
@@ -47,17 +49,26 @@ def setup_rootfs(image):
     # 4. mount /proc so `ps` shows only container processes
     os.makedirs("/proc", exist_ok=True)
     _check(libc.mount(b"proc", b"/proc", b"proc", 0, None), "mount proc")
+    # 4b. create essential device files (/dev/null, /dev/zero, ...)
+    os.makedirs("/dev", exist_ok=True)
+    _check(libc.mount(b"tmpfs", b"/dev", b"tmpfs", 0, None), "mount dev")
+    devices = {"null": (1, 3), "zero": (1, 5), "random": (1, 8),
+               "urandom": (1, 9), "tty": (5, 0)}
+    for name, (major, minor) in devices.items():
+        os.mknod(f"/dev/{name}", 0o666 | stat.S_IFCHR, os.makedev(major, minor))
     # 5. throw away the door back to the host disk
     _check(libc.umount2(b"/old_root", MNT_DETACH), "umount old root")
     os.rmdir("/old_root")
 
-def run(cmd, hostname="pybox", image="host"):
+def run(cmd, hostname="pybox", image="host", memory="256m", cpus=1.0):
     if not cmd:
         print("error: no command given", file=sys.stderr)
         sys.exit(1)
     if os.geteuid() != 0:
         print("error: pybox needs root. Run with sudo.", file=sys.stderr)
         sys.exit(1)
+
+    cg = Cgroup(name=str(os.getpid()), memory=memory, cpus=cpus)
 
     _check(libc.unshare(CLONE_NEWUTS | CLONE_NEWPID | CLONE_NEWNS), "unshare")
 
@@ -73,5 +84,7 @@ def run(cmd, hostname="pybox", image="host"):
             print(f"error: command not found: {cmd[0]}", file=sys.stderr)
             os._exit(127)
     else:
+        cg.add(pid)          # put the child in the resource box
         _, status = os.waitpid(pid, 0)
+        cg.cleanup()
         sys.exit(os.waitstatus_to_exitcode(status))
