@@ -1,4 +1,5 @@
 import argparse
+from pybox import container
 
 def main():
     parser = argparse.ArgumentParser(prog="pybox", description="A tiny container runtime")
@@ -16,8 +17,7 @@ def main():
     args = parser.parse_args()
 
     if args.command == "run":
-        print(f"would run {args.cmd} in image '{args.image}' "
-              f"(memory={args.memory}, cpus={args.cpus}, hostname={args.hostname})")
+        container.run(args.cmd)
     elif args.command == "ps":
         print("no containers yet")
 
