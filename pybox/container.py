@@ -3,6 +3,7 @@ import os
 import stat
 import sys
 import time
+import warnings
 
 from pybox.cgroups import Cgroup
 from pybox import state
@@ -33,7 +34,7 @@ def images_dir():
 
 def setup_rootfs(image):
     """Swap what this process sees as '/' to the image folder."""
-    new_root = os.path.join(images_dir(), image)
+    new_root = os.path.join(images_dir(), image.replace(":", "_").replace("/", "_"))
     if not os.path.isdir(new_root):
         print(f"error: image '{image}' not found at {new_root}", file=sys.stderr)
         os._exit(1)
@@ -76,6 +77,7 @@ def run(cmd, hostname="pybox", image="host", memory="256m", cpus=1.0):
         _check(libc.sethostname(hostname.encode(), len(hostname)), "sethostname")
         if image != "host":
             setup_rootfs(image)
+            os.environ["PATH"] = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
         try:
             os.execvp(cmd[0], cmd)
         except FileNotFoundError:

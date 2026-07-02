@@ -18,6 +18,8 @@ def main():
     sub.add_parser("ps", help="list running containers")
 
     stop = sub.add_parser("stop", help="stop a running container")
+    pull = sub.add_parser("pull", help="download an image from Docker Hub")
+    pull.add_argument("image", help="e.g. alpine, python:alpine, ubuntu:24.04")
     stop.add_argument("id", help="container id (from pybox ps)")
 
     args = parser.parse_args()
@@ -40,6 +42,11 @@ def main():
                 print(f"stopped {r['id']}")
                 return
         print(f"no container matching '{args.id}'")
+    elif args.command == "pull":
+        from pybox.image import pull as pull_image
+        from pybox.container import images_dir
+        safe = args.image.replace(":", "_").replace("/", "_")
+        pull_image(args.image, os.path.join(images_dir(), safe))
 
 if __name__ == "__main__":
     main()
